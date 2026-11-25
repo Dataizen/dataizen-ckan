@@ -1061,7 +1061,7 @@ class DataloadRouter(SingletonPlugin):
             return
 
         try:
-            context = {"ignore_auth": True}
+            context = _site_context()
             res = toolkit.get_action("datastore_search")(context, {
                 "resource_id": resource["id"],
                 "limit": 0
@@ -1125,8 +1125,8 @@ def _process_external_csv_resource(resource_dict):
         tmp_csv_path = tmp_csv.name
     
     try:
-        context = {'ignore_auth': True}
-        
+        context = _site_context()
+
         # 3. Créer une nouvelle ressource uploadée dérivée (au lieu de modifier l'originale)
         # Cela évite les problèmes d'incohérence de statut et garde l'URL externe originale intacte
         log.info(f"[DLR] Création d'une nouvelle ressource uploadée dérivée pour le package {package_id}")
@@ -1328,6 +1328,23 @@ def _parquet_to_csv(src_path):
     finally:
         con.close()
     return out_path
+
+
+def _site_context(extra=None):
+    """Contexte pour les écritures CKAN hors requête web (jobs RQ, hooks async) : pose
+    l'utilisateur du site. Indispensable en CKAN 2.11 où resource_create/resource_patch/
+    package_patch créent une activité dont le validateur user_id lève « User not found »
+    s'il n'y a pas d'utilisateur valide dans le contexte (cas constaté au reset demo : le
+    créateur du jeu peut lui aussi avoir été recréé/supprimé, laissant un creator_user_id
+    orphelin). Best-effort : si get_site_user échoue, on retombe sur le simple ignore_auth."""
+    ctx = {'ignore_auth': True}
+    try:
+        ctx['user'] = toolkit.get_action('get_site_user')({'ignore_auth': True}, {})['name']
+    except Exception:
+        pass
+    if extra:
+        ctx.update(extra)
+    return ctx
 
 
 def _alert_ingestion_failure(resource_id, kind, exc):
@@ -1651,7 +1668,7 @@ def _process_ogr_geo_resource(resource_dict):
         uploaded = _create_uploaded_resource(
             package_id, csv_path, name='converted_from_geo.csv',
             description=f'Ressource dérivée du fichier géo original : {url}')
-        context = {'ignore_auth': True}
+        context = _site_context()
         toolkit.get_action('resource_patch')(context, {
             'id': uploaded['id'], 'format': 'CSV', 'mimetype': 'text/csv',
             'resource_type': 'file', 'xloader_skip': False})
@@ -1748,7 +1765,7 @@ def _process_json_resource(resource_dict):
         # 3. Ressource CSV dérivée + activation XLoader (chargement datastore en streaming)
         uploaded = _create_uploaded_resource(package_id, csv_path, name='converted_from_json.csv',
                                              description=f'Ressource dérivée du JSON original : {original_url}{_crs_warning}')
-        context = {'ignore_auth': True}
+        context = _site_context()
         toolkit.get_action('resource_patch')(context, {
             'id': uploaded['id'], 'format': 'CSV', 'mimetype': 'text/csv',
             'resource_type': 'file', 'xloader_skip': False})
