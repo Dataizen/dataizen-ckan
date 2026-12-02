@@ -7,3 +7,12 @@
   {{ super() }}
   <li><a href="https://github.com/Dataizen/dataizen-ckan" target="_blank" rel="noopener">{{ _('Code source') }}</a></li>
 {% endblock %}
+
+{# Barre de préférences d'accessibilité commune aux trois surfaces (portail, catalogue, admin) :
+   copie de dataizen-portal/public/a11y.js servie par CKAN (extra_public_paths). Le catalogue est
+   partagé entre instances : la barre y est toujours présente ; les préférences du visiteur sont
+   communes avec le portail et l'admin (cookie dtz_a11y sur le domaine parent). #}
+{% block footer_attribution %}
+  {{ super() }}
+  <script src="{{ h.url_for_static('/dtz/a11y.js') }}" defer></script>
+{% endblock %}

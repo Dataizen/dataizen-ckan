@@ -134,6 +134,10 @@ COPY templates/snippets/login_form_simple.html /srv/app/templates/snippets/login
 # Pied de page : lien « Code source » (offre de source AGPL article 13)
 COPY templates/footer.html /srv/app/templates/footer.html
 
+# Fichiers statiques Dataizen (a11y.js, servi sur /dtz/a11y.js)
+COPY public/dtz /srv/app/public/dtz
+RUN ckan config-tool /srv/app/ckan.ini "extra_public_paths = /srv/app/public"
+
 # Copier le script de maintenance plugin_extras
 COPY fix-plugin-extras.sh /srv/app/fix-plugin-extras.sh
 # Copier et configurer le cron job
